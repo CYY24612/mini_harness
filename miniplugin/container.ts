@@ -1,3 +1,4 @@
+
 export interface Ctx {
     provide(name: string, value: unknown): void
     get<T = unknown>(name: string): T
@@ -6,13 +7,17 @@ export interface Ctx {
 
 export interface PluginEntry {
     id: string
-    plugin: Plugin
+    name: string
     inject?: string[]
+    config?: unknown
 }
 
-export type Plugin = (ctx: Ctx) => void
+export type Plugin = (ctx: Ctx, config: unknown) => void
 
-export function compose(plugins: PluginEntry[]): Ctx {
+export async function compose(
+    plugins: PluginEntry[],
+    load: (name: string) => Promise<Plugin>
+): Promise<Ctx> {
     const services = new Map<string, unknown>()
 
     const ctx : Ctx = {
@@ -43,7 +48,8 @@ export function compose(plugins: PluginEntry[]): Ctx {
 
             progressed = true
             console.log(`${pending[i].id}`)
-            pending[i].plugin(ctx)
+            const plugin = await load(pending[i].name)
+            plugin(ctx, pending[i].config)
             pending.splice(i, 1)
             i--
         }

@@ -1,0 +1,4 @@
+[
+    { "id": "provider", "name": "provider", "config": { "text": "hi from config"}},
+    { "id": "consumer", "name": "consumer", "inject": ["greeting"]}
+]
