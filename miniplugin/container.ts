@@ -1,4 +1,5 @@
 
+
 export interface Ctx {
     provide(name: string, value: unknown): void
     get<T = unknown>(name: string): T
@@ -57,15 +58,26 @@ export async function compose(
 
     if (pending.length > 0)
     {
-        for (let i = 0; i < pending.length; i++)
+        const lines: string[] = []
+        lines.push(`装配失败: ${pending.length} 个插件无法启动:`)
+        lines.push('')
+        for (const entry of pending)
         {
-            const need = pending[i].inject ?? []
-            for (const name of need) {
-                if (!ctx.has(name)) throw new Error(`${pending[i].id} 缺失依赖 ${name}`)
-            }
+            const need = entry.inject ?? []
+            const missing = need.filter(n => !ctx.has(n))
+            const keys = entry.config && typeof entry.config === 'object'
+                ? Object.keys(entry.config).join(', ')
+                : '-'
+            if (missing.length > 0)
+                lines.push(`${entry.id} 缺少: ${missing.join(', ')}         (config: ${keys})`)
+        }
+        if (lines.length > 0) {
+            lines.push('')
+            throw new Error(`${lines.join('\n')}`)
         }
     }
     
+    console.log(`装配完成: ${plugins.length} 个插件，服务:${[...services.keys()].join(', ')}`)
 
     return ctx
 }
