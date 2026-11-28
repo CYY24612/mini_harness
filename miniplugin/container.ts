@@ -13,7 +13,7 @@ export interface PluginEntry {
     config?: unknown
 }
 
-export type Plugin = (ctx: Ctx, config: unknown) => void
+export type Plugin = (ctx: Ctx, config: unknown) => void | (() => void) | Promise<void | (() => void)>
 
 export async function compose(
     plugins: PluginEntry[],
@@ -38,6 +38,8 @@ export async function compose(
     let pending = [...plugins]
 
     let progressed = true
+    const installed: Array<(() => void) | void>= []
+
     while (pending.length > 0 && progressed)
     {
         progressed = false
@@ -50,7 +52,8 @@ export async function compose(
             progressed = true
             console.log(`${pending[i].id}`)
             const plugin = await load(pending[i].name)
-            plugin(ctx, pending[i].config)
+            const dispose = await plugin(ctx, pending[i].config)
+            installed.push(dispose)
             pending.splice(i, 1)
             i--
         }
@@ -72,12 +75,17 @@ export async function compose(
                 lines.push(`${entry.id} 缺少: ${missing.join(', ')}         (config: ${keys})`)
         }
         if (lines.length > 0) {
+            for (let i = installed.length - 1; i >= 0; i--) 
+            {
+                const dispose = installed[i]
+                if (typeof dispose === 'function') await dispose()
+            }
             lines.push('')
             throw new Error(`${lines.join('\n')}`)
         }
     }
     
-    console.log(`装配完成: ${plugins.length} 个插件，服务:${[...services.keys()].join(', ')}`)
+    console.log(`装配完成: ${plugins.length} 个插件, 服务: ${[...services.keys()].join(', ')}`)
 
     return ctx
 }
